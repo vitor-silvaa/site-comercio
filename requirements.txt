@@ -1,4 +1,4 @@
 streamlit
 sqlalchemy
-psycopg[binary]
+psycopg[binary,pool]
 pandas

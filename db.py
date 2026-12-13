@@ -1,8 +1,10 @@
 import os
+from contextlib import contextmanager
 from datetime import datetime
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 import streamlit as st
 
 
@@ -12,6 +14,7 @@ def _database_url():
         url = st.secrets["connections"]["neon"]["url"]
     except Exception:
         url = os.getenv("DATABASE_URL")
+
     if not url:
         raise RuntimeError(
             "Conexão com o Neon não configurada. Configure "
@@ -20,9 +23,24 @@ def _database_url():
     return str(url)
 
 
+@st.cache_resource
+def _pool():
+    """Cria um pool reutilizável de conexões PostgreSQL por processo."""
+    return ConnectionPool(
+        conninfo=_database_url(),
+        min_size=1,
+        max_size=5,
+        timeout=15,
+        kwargs={"row_factory": dict_row},
+        open=True,
+    )
+
+
+@contextmanager
 def conectar():
-    """Abre uma conexão PostgreSQL com resultados acessíveis por nome de coluna."""
-    return psycopg.connect(_database_url(), row_factory=dict_row)
+    """Obtém uma conexão do pool e a devolve automaticamente ao final."""
+    with _pool().connection() as conn:
+        yield conn
 
 
 def agora():
@@ -156,6 +174,7 @@ def excluir_produto(id):
 
 
 # Movimentações ------------------------------------------------------------
+
 def _movimentar_no_cursor(cur, produto_id, tipo, quantidade, custo_unitario=None):
     if tipo not in ("Entrada", "Saída"):
         raise ValueError("Tipo de movimentação inválido.")
@@ -239,6 +258,7 @@ def listar_movimentacoes():
 
 
 # Comandas -----------------------------------------------------------------
+
 def criar_comanda(nome):
     nome = str(nome).strip()
     if not nome:

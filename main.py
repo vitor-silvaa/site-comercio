@@ -8,7 +8,15 @@ st.set_page_config(
     layout="wide"
 )
 
-db.criar_tabela()
+
+# Inicializa as tabelas apenas uma vez por processo, não a cada interação.
+@st.cache_resource
+def inicializar_banco():
+    db.criar_tabela()
+    return True
+
+
+inicializar_banco()
 
 
 # ==================================
@@ -71,10 +79,21 @@ else:
 
 
 # ==================================
-# CARREGAR PRODUTOS E FILTROS
+# CARREGAMENTO SOB DEMANDA
 # ==================================
 
-produtos = db.listar_produtos()
+# Só consulta o catálogo nas páginas que realmente precisam dos produtos.
+paginas_com_produtos = {
+    "Produtos",
+    "Dashboard",
+    "Cadastrar",
+    "Editar",
+    "Excluir",
+    "Gerenciar Estoque",
+    "Comandas",
+}
+
+produtos = db.listar_produtos() if pagina in paginas_com_produtos else []
 
 
 def filtrar_produtos(lista_produtos):
@@ -365,7 +384,7 @@ else:
     # ==================================
     elif pagina == "Gerenciar Estoque":
         st.title("📦 Gerenciamento de Estoque")
-        produtos = db.listar_produtos()
+        # A consulta simples já foi feita no carregamento sob demanda.
         produtos_detalhados = db.listar_produtos_detalhado()
 
         if produtos:
@@ -650,7 +669,6 @@ else:
                 st.info("Esta comanda ainda não possui produtos.")
                 st.metric("Total da comanda", "R$ 0,00")
 
-            # O fechamento fica fora da condição de existência de itens.
             st.divider()
             st.subheader("💳 Fechar comanda")
 
